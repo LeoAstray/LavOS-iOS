@@ -296,6 +296,7 @@ struct WebKeyboard: Identifiable {
     let id = UUID()
     let page: WebPage
     let token: String?
+    var composer = false
 }
 
 private struct RemoteKeyboardBody: View {
@@ -306,6 +307,11 @@ private struct RemoteKeyboardBody: View {
     @State private var failure = ""
     @State private var busy = false
     @State private var applied = ""
+    @State private var sending = false
+    @State private var warning = ""
+    private var canSend: Bool {
+        request.composer && page.address?.scheme == "https" && page.address?.host == "chatgpt.com"
+    }
     @FocusState private var focused: Bool
     var body: some View {
         NavigationStack {
@@ -317,7 +323,7 @@ private struct RemoteKeyboardBody: View {
                         .lineLimit(2...6).focused($focused)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-                        .disabled(!failure.isEmpty && request.token != nil)
+                        .disabled(sending || (!failure.isEmpty && request.token != nil))
                         .onChange(of: draft) { _, _ in synchronize() }
                     Text(request.token == nil ? "Las búsquedas se envían a DuckDuckGo." :
                          "En directo · El sitio recibe lo que escribes. Para contraseñas y códigos usa el modo privado.")
@@ -325,17 +331,56 @@ private struct RemoteKeyboardBody: View {
                     if !failure.isEmpty { Text(failure).foregroundStyle(.orange) }
                 }.padding(16)
             }
+            .safeAreaInset(edge: .bottom) {
+                if canSend {
+                    sendBar
+                }
+            }
             .navigationTitle(request.token == nil ? "Navegar" : "Teclado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if request.token == nil { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(request.token == nil ? "Ir" : "Listo") { submit() }
-                        .disabled(busy || (request.token == nil && draft.isEmpty))
+                        .disabled(sending || busy || (request.token == nil && draft.isEmpty))
                 }
             }
         }.preferredColorScheme(.dark).tint(.mint).interactiveDismissDisabled(busy || request.token != nil)
             .onAppear { focused = true }
+    }
+
+    private var sendBar: some View {
+        VStack(spacing: 6) {
+            if !warning.isEmpty {
+                Text(warning).font(.footnote).foregroundStyle(.orange)
+            }
+            Button {
+                guard !sending, !busy, draft == applied, failure.isEmpty,
+                      !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      let token = request.token else { return }
+                sending = true
+                warning = ""
+                Task { @MainActor in
+                    let desktop = Desktop.shared
+                    guard desktop.keyboard?.id == request.id, desktop.projected.contains(page.tool),
+                          desktop.pages[page.tool] === page, desktop.space.order.last == page.tool,
+                          canSend else { sending = false; return }
+                    if await page.sendChat(token: token, draft: draft) {
+                        dismiss()
+                    } else {
+                        warning = "Comprueba el borrador y el botón de envío en el monitor."
+                        sending = false
+                    }
+                }
+            } label: {
+                Label(sending ? "Enviando…" : "Enviar", systemImage: "arrow.up.circle.fill")
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent).tint(.indigo)
+            .accessibilityLabel("Enviar a ChatGPT")
+            .disabled(sending || busy || draft != applied || !failure.isEmpty ||
+                      draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.padding(.horizontal, 16).padding(.vertical, 6).background(.bar)
     }
 
     private func submit() {
@@ -428,7 +473,7 @@ extension WebPage {
             e.addEventListener('blur', () => {
                 if (window.lavosField?.token === token) window.lavosField = null;
             }, {once:true});
-            return 'edit';
+            return location.origin === 'https://chatgpt.com' && e.id === 'prompt-textarea' ? 'composer' : 'edit';
         }
         if (e && !(e instanceof HTMLInputElement && ['checkbox','radio','button','reset','submit'].includes(e.type))) return 'private';
         const control = hit.closest('button,a[href],input,label,summary,[role=button],[role=link]') || hit;
@@ -437,6 +482,38 @@ extension WebPage {
         control.click();
         return 'ok';
         """, ["px": Double(p.x), "py": Double(p.y), "token": token])
+    }
+
+    // Solo se activa por una pulsación explícita. Nunca se reintenta un clic.
+    private static let sendScript = """
+    const t = window.lavosField;
+    if (location.origin !== expectedOrigin || !t || t.token !== token ||
+        t.url !== location.href || !draft.trim() || t.length !== draft.length) return 'blocked';
+    const e = t.e;
+    if (document.activeElement !== e || !editable(e) || e.id !== 'prompt-textarea' ||
+        document.getElementById('prompt-textarea') !== e) return 'blocked';
+    const clean = s => s.replaceAll('\\u00a0',' ').replaceAll('\\r\\n','\\n').trim().normalize();
+    const text = e.isContentEditable ? e.innerText : e.value;
+    if (clean(text) !== clean(draft)) return 'blocked';
+    const root = e.closest('form') || document;
+    const buttons = root.querySelectorAll('button[data-testid="send-button"],button#composer-submit-button');
+    if (buttons.length !== 1) return 'blocked';
+    const b = buttons[0];
+    if (b.matches(':disabled') || b.closest('[inert],[hidden],[aria-disabled="true"],[aria-hidden="true"]') ||
+        !b.getClientRects().length || getComputedStyle(b).visibility !== 'visible' ||
+        (b.dataset.testid && b.dataset.testid !== 'send-button') ||
+        (b.dataset.testid !== 'send-button' && !/^(send|enviar)( (message|prompt|mensaje))?$/i.test(b.ariaLabel || '')))
+        return 'blocked';
+    window.lavosField = null;
+    b.click();
+    return 'clicked';
+    """
+
+    func sendChat(token: String, draft: String) async -> Bool {
+        guard view.url?.scheme == "https", view.url?.host == "chatgpt.com", !view.isLoading else { return false }
+        let result = await run(Self.rules + Self.sendScript, ["expectedOrigin": "https://chatgpt.com",
+                                                               "token": token, "draft": draft])
+        return result == "clicked"
     }
 
     func syncText(from previous: String, to text: String, token: String) async -> Bool {
@@ -534,7 +611,10 @@ extension WebPage {
         <style>body{background:#112034;color:white;font:32px system-ui;text-align:center}
         div,button,input{position:fixed;left:15%;width:70%;height:18%;font:inherit;border-radius:20px}
         div{top:12%;background:#213954} button{top:42%;background:#66ead0} input{top:72%}</style>
-        <div contenteditable="true"></div><button onclick="this.textContent='Clic OK'">Probar</button>
+        <button id="submit-test" data-testid="send-button" disabled
+                style="left:86%;width:13%;top:12%;font-size:18px"
+                onclick="this.textContent=String(Number(this.textContent)+1)">0</button>
+        <div id="prompt-textarea" contenteditable="true"></div><button onclick="this.textContent='Clic OK'">Probar</button>
         <aside style="position:fixed;top:0;height:10%;width:80%;overflow:auto"><section style="height:600px">Desplazamiento</section></aside>
         <input type=password placeholder="Privado">
         """, baseURL: nil)
@@ -566,9 +646,24 @@ extension WebPage {
             return document.querySelector('aside').scrollTop > 0 ? 'ok' : 'scroll';
             """, [:])
             let repeatWrite = await syncText(from: "", to: "Error", token: "b")
+            // Prueba aislada con un contador local. El flujo de producción exige chatgpt.com.
+            func attempt(_ draft: String, origin: String? = nil) async -> String {
+                let script = Self.rules + "const expectedOrigin = testOrigin || location.origin;" + Self.sendScript
+                return await run(script, ["token": "b", "draft": draft, "testOrigin": origin ?? ""])
+            }
+            let disabled = await attempt("Hola mundo")
+            _ = await run("document.getElementById('submit-test').disabled=false; return 'ok';", [:])
+            let wrongSite = await attempt("Hola mundo", origin: "https://chatgpt.com")
+            let mismatch = await attempt("Hola lunes")
+            let sent = await attempt("Hola mundo")
+            let duplicate = await attempt("Hola mundo")
+            let clicks = await run("return document.getElementById('submit-test').textContent;", [:])
+            let sendOK = disabled == "blocked" && wrongSite == "blocked" && mismatch == "blocked"
+                && sent == "clicked" && duplicate == "blocked" && clicks == "1"
+            print("PRUEBA_ENVIO", disabled, wrongSite, mismatch, sent, duplicate, clicks)
             let blocked = await pointer(CGPoint(x: 0.5,y: 0.8), token: "c")
-            let valid = click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
-            problem = valid ? "Texto en directo y desplazamiento correctos" : "\(ready) · \(click) · \(field) · \(start) \(correction) \(erase) \(typed) \(check) · \(blocked)"
+            let valid = sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
+            problem = valid ? "Texto, desplazamiento y envío único correctos" : "\(ready) · \(click) · \(field) · \(start) \(correction) \(erase) \(typed) \(check) · \(blocked)"
             print("PRUEBA_WEB", start, correction, erase, typed, check, repeatWrite, blocked)
             FileHandle.standardOutput.write(Data((valid ? "POINTER_OK\n" : "POINTER_FAILED\n").utf8))
         }

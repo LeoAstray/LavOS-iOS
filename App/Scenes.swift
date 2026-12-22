@@ -42,7 +42,9 @@ final class Desktop: ObservableObject {
             let result = await page.pointer(location, token: token)
             guard self.sequence == sequence, projected.contains(tool), space.order.last == tool,
                   pages[tool] === page, editing == nil, keyboard == nil else { return }
-            if result == "edit" { keyboard = WebKeyboard(page: page, token: token) }
+            if result == "edit" || result == "composer" {
+                keyboard = WebKeyboard(page: page, token: token, composer: result == "composer")
+            }
             if result == "private" { webHint = "Usa el modo privado del iPhone para este control." }
         }
     }
