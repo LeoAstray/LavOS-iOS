@@ -1,0 +1,140 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		AA0000000000000000000001 = {
+			isa = PBXProject;
+			buildConfigurationList = AA0000000000000000000005;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (es, Base);
+			mainGroup = AA0000000000000000000002;
+			productRefGroup = AA0000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AA0000000000000000000006);
+		};
+		AA0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (AA0000000000000000000003, AA0000000000000000000004);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000001,
+				BB0000000000000000000002,
+				BB0000000000000000000003,
+				BB0000000000000000000004,
+				BB0000000000000000000005,
+				BB0000000000000000000006,
+				BB0000000000000000000007,
+				BB0000000000000000000008,
+				BB000000000000000000000A,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000004 = {
+			isa = PBXGroup;
+			children = (BB0000000000000000000009);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000005 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (DD0000000000000000000001);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000006 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000007;
+			buildPhases = (AA0000000000000000000008, AA0000000000000000000009, AA000000000000000000000A);
+			buildRules = ();
+			dependencies = ();
+			name = LavOS;
+			productName = LavOS;
+			productReference = BB0000000000000000000009;
+			productType = "com.apple.product-type.application";
+		};
+		AA0000000000000000000007 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (DD0000000000000000000002);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000008 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC0000000000000000000001,
+				CC0000000000000000000002,
+				CC0000000000000000000003,
+				CC0000000000000000000004,
+				CC0000000000000000000005,
+				CC0000000000000000000006,
+				CC000000000000000000000A,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000009 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000000000A = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (CC0000000000000000000007);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Launcher.swift; sourceTree = "<group>"; };
+		BB0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
+		BB0000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenes.swift; sourceTree = "<group>"; };
+		BB0000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		BB0000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		BB0000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
+		BB0000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB0000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB000000000000000000000A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Web.swift; sourceTree = "<group>"; };
+		CC000000000000000000000A = {isa = PBXBuildFile; fileRef = BB000000000000000000000A; };
+		BB0000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = LavOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000001 = {isa = PBXBuildFile; fileRef = BB0000000000000000000001; };
+		CC0000000000000000000002 = {isa = PBXBuildFile; fileRef = BB0000000000000000000002; };
+		CC0000000000000000000003 = {isa = PBXBuildFile; fileRef = BB0000000000000000000003; };
+		CC0000000000000000000004 = {isa = PBXBuildFile; fileRef = BB0000000000000000000004; };
+		CC0000000000000000000005 = {isa = PBXBuildFile; fileRef = BB0000000000000000000005; };
+		CC0000000000000000000006 = {isa = PBXBuildFile; fileRef = BB0000000000000000000006; };
+		CC0000000000000000000007 = {isa = PBXBuildFile; fileRef = BB0000000000000000000007; };
+		DD0000000000000000000001 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DD0000000000000000000002 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.leoastray.lavos;
+				PRODUCT_NAME = LavOS;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+	};
+	rootObject = AA0000000000000000000001;
+}

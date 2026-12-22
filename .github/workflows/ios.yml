@@ -1,0 +1,54 @@
+name: LavOS iOS
+on:
+  workflow_dispatch:
+    inputs:
+      simulator:
+        description: Ejecutar también las pruebas visuales del simulador
+        type: boolean
+        default: true
+      host:
+        description: Equipo de compilación
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+        default: macos-15
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.host == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check.py
+      - run: python3 -m unittest discover -s Tests -p 'test_*.py'
+      - name: Compilar y probar
+        run: |
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+          bash scripts/build.sh
+          python3 scripts/verify_ipa.py
+          shasum -a 256 build/LavOS.ipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LavOS-para-refirmar
+          path: build/LavOS.ipa
+          if-no-files-found: error
+          retention-days: 1
+      - name: Comprobar arranque en simulador
+        if: inputs.simulator
+        timeout-minutes: 28
+        run: |
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          bash scripts/simulator.sh
+          grep -q 'POINTER_OK' build/pointer.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && inputs.simulator && hashFiles('build/pointer.png') != ''
+        with:
+          name: Prueba-local-WebKit
+          path: build/pointer.png
+          retention-days: 1

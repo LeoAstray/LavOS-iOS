@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>LavOS</string>
+    <key>CFBundleName</key><string>LavOS</string>
+    <key>CFBundleIdentifier</key><string>dev.leoastray.lavos</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleShortVersionString</key><string>0.6.0</string>
+    <key>CFBundleVersion</key><string>10</string>
+    <key>MinimumOSVersion</key><string>26.0</string>
+    <key>UIDeviceFamily</key><array><integer>1</integer></array>
+    <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+    <key>UILaunchScreen</key><dict/>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key><true/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array><dict>
+                <key>UISceneConfigurationName</key><string>Phone</string>
+                <key>UISceneDelegateClassName</key><string>LavOS.PhoneScene</string>
+            </dict></array>
+            <key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
+            <array><dict>
+                <key>UISceneConfigurationName</key><string>Display</string>
+                <key>UISceneDelegateClassName</key><string>LavOS.DisplayScene</string>
+            </dict></array>
+        </dict>
+    </dict>
+</dict>
+</plist>
