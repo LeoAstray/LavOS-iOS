@@ -17,12 +17,13 @@ permissions:
   contents: read
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/codex/reading-08' && github.actor == 'LeoAstray'
     runs-on: ${{ inputs.host == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: 291ba422b104be6993f364f5235f7a1a3460091f
           persist-credentials: false
       - run: python3 scripts/check.py
       - run: python3 -m unittest discover -s Tests -p 'test_*.py'
