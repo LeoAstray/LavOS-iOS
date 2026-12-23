@@ -170,14 +170,17 @@ struct Remote: View {
         return ZStack {
             RoundedRectangle(cornerRadius: 26).fill(.white.opacity(0.06))
             RoundedRectangle(cornerRadius: 26).stroke(held ? Color.mint : .white.opacity(0.22), lineWidth: 2)
-            VStack(spacing: 10) {
-                Image(systemName: held ? "hand.draw.fill" : "hand.point.up.left")
-                    .font(.largeTitle).foregroundStyle(.mint)
-                Text(held ? "Toca para soltar" : desktop.space.order.last?.title ?? "Trackpad")
-                    .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                Text(held ? "Desliza para ajustar la ventana" : "Un dedo mueve\nDos desplazan")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }.padding()
+            let title = held ? "Toca para soltar" : (desktop.space.order.last?.title ?? "Trackpad")
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 10) {
+                    Image(systemName: held ? "hand.draw.fill" : "hand.point.up.left")
+                        .font(.largeTitle).foregroundStyle(.mint)
+                    Text(title).font(.headline)
+                    Text(held ? "Desliza para ajustar la ventana" : "Un dedo mueve\nDos desplazan")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding()
+                Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
         .overlay(PadSurface())
     }

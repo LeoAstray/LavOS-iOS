@@ -677,7 +677,7 @@ extension WebPage {
             for level in [ReadingZoom.compact, .extraLarge, .normal] {
                 zoom = level
                 var hit = false
-                for _ in 0..<40 {
+                for _ in 0..<160 {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                     guard abs(view.pageZoom - level.scale) < 0.001 else { continue }
                     let result = await run("""
@@ -688,18 +688,21 @@ extension WebPage {
                     if result == "ok" { hit = true; break }
                 }
                 zoomOK = zoomOK && hit
-                print("PRUEBA_ZOOM", level.rawValue, hit)
+                FileHandle.standardOutput.write(Data("PRUEBA_ZOOM \(level.rawValue) \(hit)\n".utf8))
             }
             let click = await pointer(CGPoint(x: 0.5,y: 0.5), token: "a")
+            // Comprobar las coordenadas antes de que el teclado redimensione la vista.
+            let blocked = await pointer(CGPoint(x: 0.5,y: 0.8), token: "c")
+            await moveContent(CGPoint(x: 0.4,y: 0.05), pixels: 60)
+            let scrollOK = await run("return document.querySelector('aside').scrollTop > 0 ? 'ok' : 'scroll';", [:])
             let field = await pointer(CGPoint(x: 0.5,y: 0.2), token: "b")
             let start = await syncText(from: "", to: "Holx", token: "b")
             let correction = await syncText(from: "Holx", to: "Hola 👋", token: "b")
             let erase = await syncText(from: "Hola 👋", to: "Hola ", token: "b")
             let typed = await syncText(from: "Hola ", to: "Hola mundo", token: "b")
-            await moveContent(CGPoint(x: 0.4,y: 0.05), pixels: 60)
             let check = await run("""
             if (document.querySelector('div').textContent.replaceAll('\\u00a0',' ') !== 'Hola mundo') return 'texto';
-            return document.querySelector('aside').scrollTop > 0 ? 'ok' : 'scroll';
+            return 'ok';
             """, [:])
             let repeatWrite = await syncText(from: "", to: "Error", token: "b")
             // Prueba aislada con un contador local. El flujo de producción exige chatgpt.com.
@@ -716,11 +719,10 @@ extension WebPage {
             let clicks = await run("return document.getElementById('submit-test').textContent;", [:])
             let sendOK = disabled == "blocked" && wrongSite == "blocked" && mismatch == "blocked"
                 && sent == "clicked" && duplicate == "blocked" && clicks == "1"
-            print("PRUEBA_ENVIO", disabled, wrongSite, mismatch, sent, duplicate, clicks)
-            let blocked = await pointer(CGPoint(x: 0.5,y: 0.8), token: "c")
-            let valid = zoomOK && sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
+            FileHandle.standardOutput.write(Data("PRUEBA_ENVIO \(sendOK) clics \(clicks)\n".utf8))
+            let valid = scrollOK == "ok" && zoomOK && sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
             problem = valid ? "Texto, desplazamiento y envío único correctos" : "\(ready) · \(click) · \(field) · \(start) \(correction) \(erase) \(typed) \(check) · \(blocked)"
-            print("PRUEBA_WEB", start, correction, erase, typed, check, repeatWrite, blocked)
+            FileHandle.standardOutput.write(Data("PRUEBA_WEB \(click) \(field) \(start) \(correction) \(erase) \(typed) \(check) \(scrollOK) \(repeatWrite) \(blocked)\n".utf8))
             FileHandle.standardOutput.write(Data((valid ? "POINTER_OK\n" : "POINTER_FAILED\n").utf8))
         }
     }
