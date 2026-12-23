@@ -102,6 +102,16 @@ struct Workspace {
         order.append(tool)
     }
 
+    var previousWindow: Tool? { order.dropLast().last }
+
+    mutating func focusWindow(_ tool: Tool) {
+        guard order.contains(tool), order.last != tool else { return }
+        let expanded = fullScreen != nil
+        show(tool)
+        if expanded { fullScreen = tool }
+        webRequested = nil
+    }
+
     mutating func toggleFullScreen() {
         release()
         fullScreen = fullScreen == nil ? order.last : nil

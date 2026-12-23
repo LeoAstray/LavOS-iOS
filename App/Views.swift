@@ -65,10 +65,7 @@ struct Remote: View {
                         WebControls(page: page)
                     }
                     pad
-                    Button { desktop.click() } label: {
-                        Text(desktop.space.dragging ? "Soltar" : "Clic").bold()
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                    }.buttonStyle(.borderedProminent).tint(.indigo)
+                    windowControls
                 }
             }.padding(16).frame(width: geo.size.width, height: geo.size.height)
         }
@@ -133,6 +130,41 @@ struct Remote: View {
         }
     }
 
+    private var windowControls: some View {
+        let active = desktop.space.order.last
+        let previous = desktop.space.previousWindow
+        return HStack(spacing: 8) {
+            Button {
+                if let previous { desktop.focusWindow(previous) }
+            } label: {
+                Image(systemName: "arrow.left.arrow.right").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Ventana anterior")
+            .accessibilityValue(previous?.title ?? "Ninguna")
+            .disabled(previous == nil)
+
+            Button { desktop.click() } label: {
+                Text(desktop.space.dragging ? "Soltar" : "Clic").bold()
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.borderedProminent).tint(.indigo)
+
+            Menu {
+                ForEach(Array(desktop.space.order.reversed()), id: \.self) { tool in
+                    Button { desktop.focusWindow(tool) } label: {
+                        let hidden = tool.isWeb && !desktop.projected.contains(tool)
+                        Label(hidden ? "\(tool.title) · Oculta" : tool.title,
+                              systemImage: active == tool ? "checkmark" : tool.symbol)
+                    }.disabled(active == tool)
+                }
+            } label: {
+                Image(systemName: "rectangle.on.rectangle").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Ventanas abiertas")
+            .accessibilityValue(active?.title ?? "Ninguna")
+            .disabled(active == nil)
+        }.tint(.mint)
+    }
+
     private var pad: some View {
         let held = desktop.space.dragging
         return ZStack {
@@ -141,8 +173,9 @@ struct Remote: View {
             VStack(spacing: 10) {
                 Image(systemName: held ? "hand.draw.fill" : "hand.point.up.left")
                     .font(.largeTitle).foregroundStyle(.mint)
-                Text(held ? "Toca para soltar" : "Trackpad").font(.headline)
-                Text(held ? "Desliza para ajustar la ventana" : "Un dedo mueve · Dos desplazan\nToca para hacer clic")
+                Text(held ? "Toca para soltar" : desktop.space.order.last?.title ?? "Trackpad")
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                Text(held ? "Desliza para ajustar la ventana" : "Un dedo mueve\nDos desplazan")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }.padding()
         }

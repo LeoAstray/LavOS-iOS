@@ -28,6 +28,12 @@ final class Desktop: ObservableObject {
     @Published var webHint: String?
     private var sequence = 0
 
+    func focusWindow(_ tool: Tool) {
+        guard editing == nil, keyboard == nil, space.order.contains(tool) else { return }
+        sequence += 1
+        space.focusWindow(tool)
+    }
+
     func address(_ page: WebPage) {
         space.release()
         keyboard = WebKeyboard(page: page, token: nil)

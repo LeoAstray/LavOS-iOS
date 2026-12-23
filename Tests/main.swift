@@ -165,6 +165,31 @@ for i in 1...4000 {
     precondition(desk.frames.allSatisfy { Workspace.area.contains($0) })
     precondition(Set(desk.order).count == desk.order.count)
 }
+var switching = Workspace()
+switching.order = []
+precondition(switching.previousWindow == nil)
+switching.focusWindow(.chat)
+precondition(switching.order.isEmpty)
+switching.show(.web)
+precondition(switching.previousWindow == nil)
+switching.show(.clock)
+switching.show(.chat)
+let savedFrames = switching.frames
+switching.focusWindow(.web)
+precondition(switching.order == [.clock, .chat, .web] && switching.fullScreen == nil)
+switching.toggleFullScreen()
+for _ in 0..<20 {
+    let last = switching.order.last
+    let target = switching.previousWindow!
+    switching.focusWindow(target)
+    precondition(switching.fullScreen == target && switching.order.last == target)
+    precondition(switching.previousWindow == last && switching.frames == savedFrames)
+}
+switching.focusWindow(.counter)
+precondition(switching.order == [.clock, .chat, .web] && switching.fullScreen == .web)
+switching.toggleFullScreen()
+precondition(switching.fullScreen == nil && switching.frames == savedFrames)
+print("Window switching OK")
 print("Workspace OK")
 
 var pad = PadMotion()
