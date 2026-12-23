@@ -8,7 +8,7 @@ LavOS convierte una pantalla externa en un escritorio de ventanas. El iPhone hac
 2. Pulsa el globo o elige **ChatGPT → Abrir ChatGPT en ventana**. Pulsa **Mostrar** cuando quieras compartir la página.
 3. Mueve el cursor con un dedo, toca para hacer clic y desliza dos dedos para desplazar la ventana web activa. Las flechas ofrecen una alternativa.
 4. Haz clic en un campo y escribe en el iPhone. El sitio recibe los cambios al escribir. En el cuadro de ChatGPT, **Enviar** activa el botón del sitio cuando se ha sincronizado el texto. **Listo** cierra el teclado sin enviar. Si cambia la página o difieren los borradores, revisa el monitor y usa el botón del sitio.
-5. Pulsa la cuadrícula para repartir las ventanas o las flechas diagonales para ampliar. El icono del teléfono permite manejar la página directamente en el iPhone.
+5. Pulsa la cuadrícula para repartir las ventanas o las flechas diagonales para ampliar. En la 0.8, pulsa **⋯** para elegir un zoom independiente por ventana entre el 80 % y el 150 %, avanzar, recargar o pasar al modo privado en el iPhone. El zoom privado vuelve al 100 %.
 
 ## Privacidad y límites
 
@@ -27,6 +27,6 @@ python3 scripts/verify_ipa.py
 
 El resultado es `build/LavOS.ipa` para iPhone arm64 con firma ad hoc de comprobación. Requiere refirma antes de instalar. No incluye una identidad personal. Para la prueba local de edición, ejecuta `bash scripts/simulator.sh` en un simulador iOS 26 recién preparado y comprueba que aparece `POINTER_OK`.
 
-La versión 0.7 comprueba el envío único en un formulario local y prueba el borrado de un emoji sin perder el espacio precedente. Escribe «Hola 👋», borra solo el emoji y añade «mundo». Comprueba que queda «Hola mundo». Repite con un monitor y verifica que al levantar un dedo después de desplazarte no se produzca un clic.
+La versión 0.8 comprueba el zoom y el envío único en un formulario local y prueba el borrado de un emoji sin perder el espacio precedente. Escribe «Hola 👋», borra solo el emoji y añade «mundo». Comprueba que queda «Hola mundo». Repite con un monitor y verifica que al levantar un dedo después de desplazarte no se produzca un clic.
 
 [Versiones de prueba](https://github.com/LeoAstray/LavOS-iOS/releases) · [Seguridad](SECURITY.md) · [Condiciones de uso](LICENSE)

@@ -27,7 +27,7 @@ for view in inicio browser pointer layouts tiles full; do
             if grep -q 'POINTER_' build/pointer.log; then break; fi
             sleep 1
         done
-        grep -E '^PRUEBA_(WEB|ENVIO) ' build/pointer.log || true
+        grep -E '^PRUEBA_(WEB|ENVIO|ZOOM) ' build/pointer.log || true
         grep -oE 'POINTER_(OK|FAILED)' build/pointer.log || echo "Comprobar imagen del simulador"
     else
         xcrun simctl launch "$device" dev.leoastray.lavos "--$view"

@@ -2,6 +2,12 @@ import SwiftUI
 import WebKit
 import Combine
 
+private enum ReadingZoom: Int, CaseIterable {
+    case compact = 80, normal = 100, medium = 115, large = 125, extraLarge = 150
+    var scale: CGFloat { CGFloat(rawValue) / 100 }
+    var label: String { "\(rawValue) %" }
+}
+
 @MainActor
 final class WebPage: NSObject, ObservableObject, Identifiable, WKNavigationDelegate, WKUIDelegate {
     let tool: Tool
@@ -11,6 +17,7 @@ final class WebPage: NSObject, ObservableObject, Identifiable, WKNavigationDeleg
     @Published private(set) var back = false
     @Published private(set) var forward = false
     @Published var problem: String?
+    @Published fileprivate var zoom: ReadingZoom = .normal
     private var requested: URL?
     private var pendingPixels: CGFloat = 0
     private var scrolling = false
@@ -117,6 +124,7 @@ final class WebPage: NSObject, ObservableObject, Identifiable, WKNavigationDeleg
 // Un contenedor distinto por escena. Solo el destino activo aloja la página.
 private struct WebSurface: UIViewRepresentable {
     let page: WebPage
+    var scale: CGFloat = 1
     func makeUIView(context: Context) -> UIView {
         let box = UIView()
         box.clipsToBounds = true
@@ -124,10 +132,14 @@ private struct WebSurface: UIViewRepresentable {
         page.view.frame = box.bounds
         page.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         box.addSubview(page.view)
+        page.view.pageZoom = scale
         return box
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) {}
+    func updateUIView(_ uiView: UIView, context: Context) {
+        guard page.view.superview === uiView, page.view.pageZoom != scale else { return }
+        page.view.pageZoom = scale
+    }
 }
 
 struct WebWindow: View {
@@ -141,13 +153,17 @@ struct WebWindow: View {
                 HStack {
                     Image(systemName: page.tool.symbol)
                     Text(page.domain).lineLimit(1).truncationMode(.middle)
+                    if page.zoom != .normal {
+                        Text(page.zoom.label).monospacedDigit().fixedSize()
+                    }
                     if page.loading { ProgressView() }
                 }.font(.system(size: 16, weight: .medium))
                     .padding(.horizontal, 80).frame(maxWidth: .infinity, minHeight: Workspace.addressHeight, maxHeight: Workspace.addressHeight)
                 if let problem = page.problem {
                     Text(problem).font(.system(size: 16)).padding(8)
                 }
-                WebSurface(page: page).id(ObjectIdentifier(page)).allowsHitTesting(false)
+                WebSurface(page: page, scale: page.zoom.scale)
+                    .id(ObjectIdentifier(page)).allowsHitTesting(false)
             }
         } else {
             VStack(spacing: 10) {
@@ -191,7 +207,30 @@ struct WebControls: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }.background(.indigo.opacity(0.38), in: Capsule())
-            WebButton("Modo privado en el iPhone", "iphone") { desktop.interact(page.tool) }
+            if visible {
+                Menu {
+                    Picker("Zoom de la página", selection: $page.zoom) {
+                        ForEach(ReadingZoom.allCases, id: \.rawValue) { level in
+                            Text(level.label).tag(level)
+                        }
+                    }.pickerStyle(.inline)
+                    Divider()
+                    Button { page.view.goForward() } label: {
+                        Label("Adelante", systemImage: "chevron.right")
+                    }.disabled(!page.forward)
+                    Button { page.refresh() } label: {
+                        Label(page.loading ? "Detener" : "Recargar",
+                              systemImage: page.loading ? "xmark" : "arrow.clockwise")
+                    }
+                    Button { desktop.interact(page.tool) } label: {
+                        Label("Modo privado en el iPhone", systemImage: "iphone")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Zoom y opciones de página")
+                .accessibilityValue(page.zoom.label)
+            }
             WebButton("Atrás", "chevron.left") { page.view.goBack() }
                 .disabled(!page.back || !desktop.projected.contains(page.tool))
             WebButton("Subir", "arrow.up") { page.scrollAt(desktop.space.webPoint(page.tool), direction: -1) }.disabled(!desktop.projected.contains(page.tool))
@@ -634,6 +673,23 @@ extension WebPage {
                 FileHandle.standardOutput.write(Data("POINTER_FAILED\n".utf8))
                 return
             }
+            var zoomOK = true
+            for level in [ReadingZoom.compact, .extraLarge, .normal] {
+                zoom = level
+                var hit = false
+                for _ in 0..<40 {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                    guard abs(view.pageZoom - level.scale) < 0.001 else { continue }
+                    let result = await run("""
+                    const viewport = window.visualViewport;
+                    const el = document.elementFromPoint(viewport.width / 2, viewport.height / 2);
+                    return el?.textContent === 'Probar' ? 'ok' : 'waiting';
+                    """, [:])
+                    if result == "ok" { hit = true; break }
+                }
+                zoomOK = zoomOK && hit
+                print("PRUEBA_ZOOM", level.rawValue, hit)
+            }
             let click = await pointer(CGPoint(x: 0.5,y: 0.5), token: "a")
             let field = await pointer(CGPoint(x: 0.5,y: 0.2), token: "b")
             let start = await syncText(from: "", to: "Holx", token: "b")
@@ -662,7 +718,7 @@ extension WebPage {
                 && sent == "clicked" && duplicate == "blocked" && clicks == "1"
             print("PRUEBA_ENVIO", disabled, wrongSite, mismatch, sent, duplicate, clicks)
             let blocked = await pointer(CGPoint(x: 0.5,y: 0.8), token: "c")
-            let valid = sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
+            let valid = zoomOK && sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
             problem = valid ? "Texto, desplazamiento y envío único correctos" : "\(ready) · \(click) · \(field) · \(start) \(correction) \(erase) \(typed) \(check) · \(blocked)"
             print("PRUEBA_WEB", start, correction, erase, typed, check, repeatWrite, blocked)
             FileHandle.standardOutput.write(Data((valid ? "POINTER_OK\n" : "POINTER_FAILED\n").utf8))
