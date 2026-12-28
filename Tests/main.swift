@@ -190,6 +190,38 @@ precondition(switching.order == [.clock, .chat, .web] && switching.fullScreen ==
 switching.toggleFullScreen()
 precondition(switching.fullScreen == nil && switching.frames == savedFrames)
 print("Window switching OK")
+var paired = Workspace()
+paired.order = [.web]
+paired.splitRecent(.equal)
+precondition(!paired.canRestore)
+paired.show(.clock)
+paired.show(.chat)
+let pairFrames = paired.frames
+let originalOrder = paired.order
+paired.toggleFullScreen()
+paired.splitRecent(.equal)
+precondition(paired.fullScreen == nil && paired.editingPair && paired.order == originalOrder)
+let chatIndex = Tool.chat.rawValue
+let clockIndex = Tool.clock.rawValue
+let firstSide = paired.frames[chatIndex]
+precondition(Tiling.halves.zones.contains(firstSide))
+paired.splitRecent(.swap)
+precondition(paired.frames[clockIndex] == firstSide)
+paired.focusWindow(.clock)
+paired.splitRecent(.emphasize)
+precondition(paired.frames[clockIndex].width > paired.frames[chatIndex].width)
+precondition(!paired.frames[clockIndex].intersects(paired.frames[chatIndex]))
+precondition(paired.frames[Tool.web.rawValue] == pairFrames[Tool.web.rawValue])
+let wideWidth = paired.frames[clockIndex].width
+paired.splitRecent(.swap)
+precondition(paired.frames[clockIndex].width == wideWidth)
+precondition(!paired.frames[clockIndex].intersects(paired.frames[chatIndex]))
+paired.restore()
+precondition(paired.frames == pairFrames && paired.order == originalOrder && paired.fullScreen == .chat)
+paired.splitRecent(.equal)
+paired.focusWindow(.web)
+precondition(!paired.editingPair && !paired.canRestore)
+print("Pair OK")
 print("Workspace OK")
 
 var pad = PadMotion()

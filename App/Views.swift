@@ -99,6 +99,7 @@ struct Remote: View {
                 desktop.projected.insert(.web)
                 desktop.pages[.web]?.testPointer()
             }
+            if args.contains("--pair") { desktop.space.splitRecent(.emphasize) }
             if args.contains("--tiles") { desktop.space.arrange(.quarters, active: .clock, zone: 0) }
             if args.contains("--layouts") { desktop.space.layoutRequested = true }
             if args.contains("--full") { desktop.space.toggleFullScreen() }
@@ -149,6 +150,24 @@ struct Remote: View {
             }.buttonStyle(.borderedProminent).tint(.indigo)
 
             Menu {
+                if let previous, let active {
+                    Section("\(previous.title) y \(active.title)") {
+                        Button { desktop.split(.equal) } label: {
+                            Label("Dividir en mitades", systemImage: "rectangle.split.2x1")
+                        }
+                        Button { desktop.split(.emphasize) } label: {
+                            Label("Ampliar \(active.title)", systemImage: "arrow.left.and.right")
+                        }
+                        if desktop.space.editingPair {
+                            Button { desktop.split(.swap) } label: {
+                                Label("Intercambiar lados", systemImage: "arrow.left.arrow.right")
+                            }
+                            Button { desktop.split(nil) } label: {
+                                Label("Deshacer división", systemImage: "arrow.uturn.backward")
+                            }
+                        }
+                    }
+                }
                 ForEach(Array(desktop.space.order.reversed()), id: \.self) { tool in
                     Button { desktop.focusWindow(tool) } label: {
                         let hidden = tool.isWeb && !desktop.projected.contains(tool)

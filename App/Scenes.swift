@@ -28,6 +28,13 @@ final class Desktop: ObservableObject {
     @Published var webHint: String?
     private var sequence = 0
 
+    func split(_ action: Workspace.PairAction?) {
+        guard editing == nil, keyboard == nil else { return }
+        sequence += 1
+        if let action { space.splitRecent(action) }
+        else if space.editingPair { space.restore() }
+    }
+
     func focusWindow(_ tool: Tool) {
         guard editing == nil, keyboard == nil, space.order.contains(tool) else { return }
         sequence += 1

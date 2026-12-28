@@ -20,7 +20,7 @@ xcrun simctl io "$device" screenshot build/icono.png
 
 # Evitar falsos positivos del reloj de Inicio y fotogramas de arranque en blanco.
 xcrun --sdk macosx swiftc scripts/check_screen.swift -o build/check_screen
-for view in inicio browser pointer layouts tiles full; do
+for view in inicio browser pointer layouts tiles full pair; do
     if [[ "$view" == pointer ]]; then
         xcrun simctl launch --console "$device" dev.leoastray.lavos --pointer >build/pointer.log 2>&1 &
         for attempt in {1..125}; do

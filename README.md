@@ -12,6 +12,8 @@ LavOS convierte una pantalla externa en un escritorio de ventanas. El iPhone hac
 
 6. En la 0.9, toca las flechas a la izquierda de Clic para volver a la ventana anterior o los rectángulos de la derecha para elegir una ventana abierta. La pantalla completa se conserva y las páginas ocultas siguen ocultas.
 
+7. En la 0.10, abre los rectángulos junto a Clic para dividir las dos últimas ventanas en mitades, ampliar la activa, intercambiar lados o deshacer.
+
 ## Privacidad y límites
 
 Usa el modo del teléfono para datos sensibles y evita proyectar conversaciones privadas. Al cambiar de aplicación, iOS puede duplicar la pantalla. Las ventanas web usan almacenes independientes en memoria. Las búsquedas se envían a DuckDuckGo. Algunos sitios requieren gestos nativos o restringen el acceso integrado. La app nativa de ChatGPT se abre en el teléfono mediante un atajo opcional. LavOS es independiente de Apple y OpenAI.

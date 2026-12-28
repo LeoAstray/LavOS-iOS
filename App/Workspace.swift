@@ -100,9 +100,52 @@ struct Workspace {
         fullScreen = nil
         order.removeAll { $0 == tool }
         order.append(tool)
+        if !pair.isEmpty && !editingPair { endPair() }
     }
 
     var previousWindow: Tool? { order.dropLast().last }
+
+    enum PairAction { case equal, swap, emphasize }
+
+    // Los cambios de proporción de la misma pareja comparten un único deshacer.
+    private var pair: Set<Tool> = []
+    private var priorFullScreen: Tool?
+    var editingPair: Bool {
+        !pair.isEmpty && Set(order.suffix(2)) == pair && previous != nil
+    }
+
+    mutating func splitRecent(_ action: PairAction) {
+        guard let active = order.last, let other = previousWindow else { return }
+        let a = active.rawValue
+        let b = other.rawValue
+        if action == .swap && !editingPair { return }
+        if !editingPair {
+            previous = (frames, order)
+            priorFullScreen = fullScreen
+            pair = [active, other]
+        }
+        let activeLeft = frames[a].midX < frames[b].midX
+        release()
+        webRequested = nil
+        fullScreen = nil
+        if action == .swap {
+            let left = activeLeft ? a : b
+            let right = activeLeft ? b : a
+            let newX = Self.area.maxX - frames[left].width
+            frames[left].origin.x = newX
+            frames[right].origin.x = Self.area.minX
+            return
+        }
+        let layout: Tiling = action == .equal ? .halves : (activeLeft ? .leftWide : .rightWide)
+        frames[a] = layout.zones[activeLeft ? 0 : 1]
+        frames[b] = layout.zones[activeLeft ? 1 : 0]
+    }
+
+    private mutating func endPair() {
+        if !pair.isEmpty { previous = nil }
+        pair.removeAll()
+        priorFullScreen = nil
+    }
 
     mutating func focusWindow(_ tool: Tool) {
         guard order.contains(tool), order.last != tool else { return }
@@ -120,6 +163,7 @@ struct Workspace {
     mutating func arrange(_ layout: Tiling, active: Tool, zone: Int, fill: Bool = true) {
         let slots = layout.zones
         guard slots.indices.contains(zone) else { return }
+        endPair()
         previous = (frames, order)
         show(active)
         var candidates = Array(order.dropLast().reversed())
@@ -135,7 +179,8 @@ struct Workspace {
     mutating func restore() {
         guard let saved = previous else { return }
         release()
-        fullScreen = nil
+        fullScreen = priorFullScreen
+        endPair()
         frames = saved.frames
         order = saved.order
         previous = nil
@@ -162,6 +207,7 @@ struct Workspace {
                 if target == Self.screen {
                     fullScreen = d.tool
                 } else {
+                    endPair()
                     previous = (frames, order)
                     frames[d.tool.rawValue] = target
                 }
@@ -187,12 +233,14 @@ struct Workspace {
         let y = cursor.y - frame.minY
         show(tool)
         if y < 54 && x >= frame.width - 54 {
+            endPair()
             order.removeLast()
         } else if y < 54 && x >= frame.width - 108 {
             toggleFullScreen()
         } else if y < 54 && x >= frame.width - 162 {
             layoutRequested = true
         } else if y < 54 || (x >= frame.width - 54 && y >= frame.height - 54) {
+            endPair()
             drag = (tool, y >= 54, cursor, frame)
         } else {
             interact(tool, center: CGPoint(x: frame.midX, y: frame.midY + 27))
