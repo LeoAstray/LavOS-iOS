@@ -1,5 +1,6 @@
 import SwiftUI
 import SafariServices
+import WebKit
 
 struct Remote: View {
     @ObservedObject private var desktop = Desktop.shared
@@ -79,6 +80,9 @@ struct Remote: View {
             }
         }) { ChatLauncher(openChat: $openChat) }
         .fullScreenCover(item: $desktop.editing) { page in WebEditor(page: page) }
+        .sheet(item: $desktop.finding) { page in
+            PageSearch(page: page).presentationDetents([.medium, .large])
+        }
         .sheet(item: $desktop.keyboard) { request in
             RemoteKeyboard(request: request).presentationDetents([.medium, .large])
         }
@@ -93,6 +97,15 @@ struct Remote: View {
             guard !launched else { return }
             launched = true
             let args = ProcessInfo.processInfo.arguments
+            if args.contains("--find") {
+                desktop.space.show(.web)
+                desktop.projected.insert(.web)
+                if let page = desktop.pages[.web] {
+                    page.view.navigationDelegate = nil
+                    page.view.loadHTMLString("<h1>LavOS</h1><p>Ventana de prueba</p>", baseURL: nil)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { desktop.beginFind(page) }
+                }
+            }
             if args.contains("--pointer") {
                 desktop.space.show(.web)
                 desktop.space.toggleFullScreen()

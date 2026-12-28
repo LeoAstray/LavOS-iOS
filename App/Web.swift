@@ -48,6 +48,19 @@ final class WebPage: NSObject, ObservableObject, Identifiable, WKNavigationDeleg
         view.load(URLRequest(url: url))
     }
 
+    func locate(_ text: String, backwards: Bool) async -> Bool {
+        guard !text.isEmpty else { return false }
+        let options = WKFindConfiguration()
+        options.backwards = backwards
+        options.wraps = true
+        options.caseSensitive = false
+        return await withCheckedContinuation { result in
+            view.find(text, configuration: options) { match in
+                result.resume(returning: match.matchFound)
+            }
+        }
+    }
+
     func refresh() {
         if loading { view.stopLoading(); return }
         if problem != nil, let requested { open(requested); return }
@@ -209,6 +222,9 @@ struct WebControls: View {
             }.background(.indigo.opacity(0.38), in: Capsule())
             if visible {
                 Menu {
+                    Button { desktop.beginFind(page) } label: {
+                        Label("Buscar en la página", systemImage: "doc.text.magnifyingglass")
+                    }.disabled(page.loading || page.problem != nil)
                     Picker("Zoom de la página", selection: $page.zoom) {
                         ForEach(ReadingZoom.allCases, id: \.rawValue) { level in
                             Text(level.label).tag(level)
@@ -241,6 +257,68 @@ struct WebControls: View {
                 WebButton("Revisar antes de mostrar", "eye") { desktop.interact(page.tool) }
             }
         }.tint(.mint)
+    }
+}
+
+struct PageSearch: View {
+    @ObservedObject var page: WebPage
+    @ObservedObject private var desktop = Desktop.shared
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var typing: Bool
+    @State private var query = ""
+    @State private var status = ""
+    @State private var busy = false
+    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Texto de la página", text: $query)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($typing).submitLabel(.search).onSubmit { search(false) }
+                        if !query.isEmpty {
+                            WebButton("Borrar búsqueda", "xmark.circle.fill") { query = ""; typing = true }
+                        }
+                    }.frame(minHeight: 44).padding(.horizontal, 12)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                    HStack(spacing: 12) {
+                        Button { search(true) } label: {
+                            Label("Anterior", systemImage: "chevron.up").frame(maxWidth: .infinity, minHeight: 44)
+                        }.buttonStyle(.bordered)
+                        Button { search(false) } label: {
+                            Label("Siguiente", systemImage: "chevron.down").frame(maxWidth: .infinity, minHeight: 44)
+                        }.buttonStyle(.borderedProminent)
+                    }.disabled(term.isEmpty || busy || page.loading)
+                    Text(busy ? "Buscando…" : status.isEmpty ? "Busca en el contenido cargado de esta ventana. Los resultados se ven en la pantalla compartida." : status)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }.padding(16)
+            }
+            .navigationTitle("Buscar en la página").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }
+        }
+        .onAppear { typing = true }
+        .onChange(of: query) { _, _ in status = "" }
+        .onChange(of: page.address) { _, _ in dismiss() }
+        .onChange(of: page.loading) { _, loading in if loading { dismiss() } }
+        .onDisappear { query = ""; status = "" }
+    }
+
+    private func search(_ backwards: Bool) {
+        let target = term
+        guard !target.isEmpty, !busy else { return }
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            guard desktop.finding === page, desktop.projected.contains(page.tool),
+                  desktop.space.order.last == page.tool, !page.loading, term == target else { return }
+            let found = await page.locate(target, backwards: backwards)
+            guard desktop.finding === page, term == target, !page.loading else { return }
+            status = found ? "Coincidencia encontrada" : "Sin coincidencias"
+            UIAccessibility.post(notification: .announcement, argument: status)
+        }
     }
 }
 
@@ -690,6 +768,11 @@ extension WebPage {
                 zoomOK = zoomOK && hit
                 FileHandle.standardOutput.write(Data("PRUEBA_ZOOM \(level.rawValue) \(hit)\n".utf8))
             }
+            let found = await locate("desplazamiento", backwards: false)
+            let reverse = await locate("Desplazamiento", backwards: true)
+            let missing = await locate("lavos-no-existe-711", backwards: false)
+            let findOK = found && reverse && !missing
+            FileHandle.standardOutput.write(Data("PRUEBA_BUSCAR \(found) \(reverse) \(missing)\n".utf8))
             let click = await pointer(CGPoint(x: 0.5,y: 0.5), token: "a")
             // Comprobar las coordenadas antes de que el teclado redimensione la vista.
             let blocked = await pointer(CGPoint(x: 0.5,y: 0.8), token: "c")
@@ -720,7 +803,7 @@ extension WebPage {
             let sendOK = disabled == "blocked" && wrongSite == "blocked" && mismatch == "blocked"
                 && sent == "clicked" && duplicate == "blocked" && clicks == "1"
             FileHandle.standardOutput.write(Data("PRUEBA_ENVIO \(sendOK) clics \(clicks)\n".utf8))
-            let valid = scrollOK == "ok" && zoomOK && sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
+            let valid = findOK && scrollOK == "ok" && zoomOK && sendOK && click == "ok" && field == "edit" && start && correction && erase && typed && check == "ok" && !repeatWrite && blocked == "private"
             problem = valid ? "Texto, desplazamiento y envío único correctos" : "\(ready) · \(click) · \(field) · \(start) \(correction) \(erase) \(typed) \(check) · \(blocked)"
             FileHandle.standardOutput.write(Data("PRUEBA_WEB \(click) \(field) \(start) \(correction) \(erase) \(typed) \(check) \(scrollOK) \(repeatWrite) \(blocked)\n".utf8))
             FileHandle.standardOutput.write(Data((valid ? "POINTER_OK\n" : "POINTER_FAILED\n").utf8))

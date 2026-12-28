@@ -21,9 +21,11 @@ final class Desktop: ObservableObject {
     @Published var editing: WebPage?
     @Published var projected = Set<Tool>() {
         didSet {
+            if let finding, !projected.contains(finding.tool) { self.finding = nil }
             if let keyboard, !projected.contains(keyboard.page.tool) { self.keyboard = nil }
         }
     }
+    @Published var finding: WebPage?
     @Published var keyboard: WebKeyboard?
     @Published var webHint: String?
     private var sequence = 0
@@ -41,6 +43,14 @@ final class Desktop: ObservableObject {
         space.focusWindow(tool)
     }
 
+    func beginFind(_ page: WebPage) {
+        guard projected.contains(page.tool), pages[page.tool] === page,
+              space.order.last == page.tool, editing == nil, keyboard == nil else { return }
+        sequence += 1
+        space.release()
+        finding = page
+    }
+
     func address(_ page: WebPage) {
         space.release()
         keyboard = WebKeyboard(page: page, token: nil)
@@ -54,7 +64,7 @@ final class Desktop: ObservableObject {
         Task {
             let result = await page.pointer(location, token: token)
             guard self.sequence == sequence, projected.contains(tool), space.order.last == tool,
-                  pages[tool] === page, editing == nil, keyboard == nil else { return }
+                  pages[tool] === page, editing == nil, keyboard == nil, finding == nil else { return }
             if result == "edit" || result == "composer" {
                 keyboard = WebKeyboard(page: page, token: token, composer: result == "composer")
             }
