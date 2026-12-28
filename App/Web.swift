@@ -569,12 +569,14 @@ extension WebPage {
     """
 
     func pointer(_ p: CGPoint, token: String) async -> String {
-        await run(Self.rules + """
+        let scroll = view.scrollView
+        guard !scroll.isZooming, !scroll.isDecelerating, !view.isLoading else { return "private" }
+        return await run(Self.rules + """
         window.lavosField = null;
         const x = px * (window.visualViewport?.width || innerWidth);
         const y = py * (window.visualViewport?.height || innerHeight);
         const hit = document.elementFromPoint(x,y);
-        if (!hit || hit.closest('iframe,select,video,audio,object')) return 'private';
+        if (!hit || hit === document.body || hit === document.documentElement || hit.closest('iframe,select,video,audio,object')) return 'private';
         let e = hit.closest('input,textarea,[contenteditable=true],[contenteditable=""],[contenteditable=plaintext-only]');
         if (!e && hit.closest('label')) e = hit.closest('label').control;
         if (editable(e)) {
@@ -773,6 +775,23 @@ extension WebPage {
             let missing = await locate("lavos-no-existe-711", backwards: false)
             let findOK = found && reverse && !missing
             FileHandle.standardOutput.write(Data("PRUEBA_BUSCAR \(found) \(reverse) \(missing)\n".utf8))
+            // Esperar al encuadre del resultado sin repetir ningún clic.
+            var stable = 0
+            for _ in 0..<100 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                let aligned = await run("""
+                const at = y => document.elementFromPoint(visualViewport.width / 2, visualViewport.height * y);
+                return at(.5)?.textContent === 'Probar' && at(.8)?.type === 'password' &&
+                  at(.2)?.id === 'prompt-textarea' ? 'ok' : 'moving';
+                """, [:])
+                stable = aligned == "ok" && !view.scrollView.isZooming && !view.scrollView.isDecelerating ? stable + 1 : 0
+                if stable == 3 { break }
+            }
+            FileHandle.standardOutput.write(Data("PRUEBA_BUSCAR encuadre \(stable)\n".utf8))
+            guard stable == 3 else {
+                FileHandle.standardOutput.write(Data("POINTER_FAILED\n".utf8))
+                return
+            }
             let click = await pointer(CGPoint(x: 0.5,y: 0.5), token: "a")
             // Comprobar las coordenadas antes de que el teclado redimensione la vista.
             let blocked = await pointer(CGPoint(x: 0.5,y: 0.8), token: "c")
